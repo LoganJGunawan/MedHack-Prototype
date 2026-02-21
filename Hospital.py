@@ -1,6 +1,7 @@
 class Hospital:
-    def __init__(self, Coord, BedCapacity, NumDoctors, 
+    def __init__(self, ID, Coord, BedCapacity, NumDoctors, 
                  FacilityAAvailable, FacilityBAvailable, FacilityCAvailable):
+        self.ID = ID
         self.Coordinate = Coord
         self.BedCapacity = BedCapacity
         self.BedsTaken = 0

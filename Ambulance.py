@@ -3,22 +3,34 @@ import Patient
 import Hospital
 
 class Ambulance:
-    def __init__(self, ID: int, Patient : Patient,
-                 Location : Hospital):
+    def __init__(self, ID: int, Patient : Patient):
         self.ID = ID
         self.DestinationHospital = None
         self.Patient = Patient
-        self.Location = Location
-        self.EigenVector = None
+        self.Location = Patient.Location
+        self.UnitVector = None
+        self.ApproachingHospital = False
 
     def SetDestination(self, Hospital : Hospital):
         self.DestinationHospital = Hospital
-        self.EigenVector = (self.Destination - self.Location) / 5
+        self.UnitVector = (self.DestinationHospital.Coordinate - self.Location).UnitVector()
+        self.ApproachingHospital = self.Location.DistanceTo(self.DestinationHospital.Coordinate) <= 1
 
     def TimeTick(self):
-        self.Location = self.Location + self.EigenVector
-        if(self.Location == self.DestinationHospital.Coordinate):
+        self.Patient.TimeTick()
+        
+        if(self.ApproachingHospital):
             self.DestinationHospital.AdministerPatient(self.Patient)
-    
+        else:
+            self.Location = self.Location + self.UnitVector
+            self.ApproachingHospital = self.Location.DistanceTo(self.DestinationHospital.Coordinate) <= 1
+
+    def __str__(self):
+        String = f"Ambulance {self.ID} currently at ({self.Location.X}, {self.Location.Y}) carrying {self.Patient} "
+        if self.DestinationHospital is not None:
+            String += f"to {self.DestinationHospital.ID}."
+        else:
+            String += f"to (NO CURRENT DESTINATION)"
+
     def Finish(self):
         print("Finished")
