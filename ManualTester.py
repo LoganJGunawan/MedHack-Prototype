@@ -8,17 +8,21 @@ if __name__ == "__main__":
     Sim = State.State()
     
     Sim.TimeTick()
-
-    Sim2 = Sim.Copy()
+    Sim.TimeTick()
     
     print(Sim)
-    print(Sim2)
     
     PossibleActions = Sim.GetPossibleActions()
     for thing in PossibleActions:
+        CloneSim = Sim.Copy()
         S = ""
         for Amb, Hos in thing:
             S += f"({Amb.ID}, {Hos.ID}), "
+
+        CloneSim.SendAmbulances(thing)
+        CloneSim.GetFutureState()
+
+        S += f"Short Term Reward: {Sim.GetShortTermReward(thing)} Long Term Reward: {CloneSim.GetLongTermReward()}"
         print(S)
 
     print()
@@ -27,5 +31,6 @@ if __name__ == "__main__":
 
     Sim.SendAmbulances(PossibleActions[Inp])
     
-    print(Sim)
-    print(Sim2)
+    for i in range(20):
+        Sim.TimeTick()
+        print(Sim)
