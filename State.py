@@ -1,10 +1,10 @@
 import Patient
 import Ambulance
 import random
-from IDGenerator import IDGenerator
+import IDGenerator
 
-from Hospital import Hospital
-from Coord import Coord
+import Hospital
+import Coord
 
 from itertools import product
 
