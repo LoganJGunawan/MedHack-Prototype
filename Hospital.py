@@ -66,3 +66,22 @@ class Hospital:
     def __str__(self):
         S = f"Hospital: {self.ID} at {self.Location} with ({self.BedsTaken}/{self.BedCapacity}) Beds, {self.NumDoctors} Doctors, {len(self.PatientWaitingRoom)} Patients Waiting and {self.MedianAdmissionTime} Median Admission Time"
         return S
+        
+    # ui:
+    def treatable(self, patient):
+        if self.BedCapacity <= self.BedsTaken or \
+            (patient.FacilityA and not self.FacilityA) or \
+            (patient.FacilityB and not self.FacilityB) or \
+            (patient.FacilityC and not self.FacilityC):
+            return False
+        
+        return True
+    
+    def AdmitPatient(self, patient):
+        if patient.Alive and patient.NeedTreatment and self.treatable(patient):
+            self.BedsTaken += 1
+        
+        if self.Bedstaken >= self.BedCapacity:
+            self.CodeYellow = True
+            
+    # TODO: treat patient

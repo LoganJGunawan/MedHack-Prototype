@@ -1,9 +1,10 @@
-import Hospital
-import Coord
 import Patient
 import Ambulance
 import random
 import IDGenerator
+
+import Hospital
+import Coord
 
 from itertools import product
 import copy
@@ -70,9 +71,9 @@ class State:
             # Spawn a new emergency
             FacilityNeeded = random.randint(1,6)
             NewPatient = Patient(self.IDGenerator.NextPatient(), random.randint(1,5), 
-                                 FacilityNeeded = 1,
-                                 FacilityNeeded = 2, 
-                                 FacilityNeeded = 3)
+                                 FacilityNeeded == 1,
+                                 FacilityNeeded == 2, 
+                                 FacilityNeeded == 3)
             
             self.Patients.append(NewPatient)
             
