@@ -26,11 +26,12 @@ class Ambulance:
             self.ApproachingHospital = self.Location.DistanceTo(self.DestinationHospital.Coordinate) <= 1
 
     def __str__(self):
-        String = f"Ambulance {self.ID} currently at ({self.Location.X}, {self.Location.Y}) carrying {self.Patient} "
+        String = f"Ambulance {self.ID} currently at ({self.Location.X}, {self.Location.Y}) carrying {str(self.Patient)} "
         if self.DestinationHospital is not None:
             String += f"to {self.DestinationHospital.ID}."
         else:
             String += f"to (NO CURRENT DESTINATION)"
+        return String
 
     def Finish(self):
         print("Finished")

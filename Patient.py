@@ -23,8 +23,11 @@ class Patient:
             self.SeverityLevel += 1
             
         self.TimeWithoutTreatment = self.TimeWithoutTreatment + 1
-        if(self.TimeWithoutTreatment > self.DEATHTRESHOLD):
+        if(self.TimeWithoutTreatment > self.DEATHTHRESHOLD):
             self.Die()
+
+    def __str__(self):
+        return f"{self.ID} FacilityANeeded: {self.FacilityA} FacilityBNeeded: {self.FacilityB} FacilityCNeeded: {self.FacilityC}"
 
     def Die(self):
         self.Alive = False
