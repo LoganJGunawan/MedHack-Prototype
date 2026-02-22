@@ -11,6 +11,12 @@ class Coord:
         
         return Coord(self.X - C.X, self.Y - C.Y)
     
+    def __add__(self, C):
+        if not isinstance(C, Coord):
+            return NotImplemented
+        
+        return Coord(self.X + C.X, self.Y + C.Y)
+    
     
     def __eq__(self, C):
         if not isinstance(C, Coord):
@@ -26,6 +32,9 @@ class Coord:
     
     def __str__(self):
         return f"({self.X},{self.Y})"
+    
+    def Copy(self):
+        return Coord(self.X, self.Y)
 
     def DistanceTo(self, C):
         # Uses Euler Distance

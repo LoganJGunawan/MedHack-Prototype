@@ -8,8 +8,11 @@ if __name__ == "__main__":
     Sim = State.State()
     
     Sim.TimeTick()
-    Sim.TimeTick()
+
+    Sim2 = Sim.Copy()
+    
     print(Sim)
+    print(Sim2)
     
     PossibleActions = Sim.GetPossibleActions()
     for thing in PossibleActions:
@@ -21,6 +24,8 @@ if __name__ == "__main__":
     print()
     Inp = int(input("Choose an action list to pursue: "))
     print()
-    
+
     Sim.SendAmbulances(PossibleActions[Inp])
+    
     print(Sim)
+    print(Sim2)
