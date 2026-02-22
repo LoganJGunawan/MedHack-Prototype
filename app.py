@@ -168,7 +168,7 @@ with tab4:
     
     hospital_layer = (
         alt.Chart(hdf)
-        .mark_image(width=40, height=40)
+        .mark_image(width=80, height=80)
         .encode(
             x=alt.X("X:Q"),
             y=alt.Y("Y:Q"),
