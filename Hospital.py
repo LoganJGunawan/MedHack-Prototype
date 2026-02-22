@@ -1,5 +1,6 @@
 import Patient
 import random
+import copy
 
 class Hospital:
     def __init__(self, 
@@ -31,23 +32,24 @@ class Hospital:
         self.CurrentPatientWaitingTime = CurrentPatientWaitingTime
     
     def Copy(self):
-        return Hospital(self.ID, 
-                        self.Location, 
-                        self.BedCapacity, 
-                        self.NumDoctors,
-                        self.FacilityA, 
-                        self.FacilityB, 
-                        self.FacilityC,
-                        self.MedianAdmissionTime,
-                        self.BedsTaken,
-                        self.CodeYellow,
+        return Hospital(copy.deepcopy(self.ID), 
+                        copy.deepcopy(self.Location), 
+                        copy.deepcopy(self.BedCapacity), 
+                        copy.deepcopy(self.NumDoctors),
+                        copy.deepcopy(self.FacilityA), 
+                        copy.deepcopy(self.FacilityB), 
+                        copy.deepcopy(self.FacilityC),
+                        copy.deepcopy(self.MedianAdmissionTime),
+                        copy.deepcopy(self.BedsTaken),
+                        copy.deepcopy(self.CodeYellow),
                         [Patient.Copy() for Patient in self.PatientWaitingRoom],
                         [Patient.Copy() for Patient in self.PatientTreating],
-                        self.CurrentPatientWaitingTime)
+                        copy.deepcopy(self.CurrentPatientWaitingTime))
 
     def AdministerPatient(self, Pat : Patient):
         self.BedsTaken = self.BedsTaken + 1
         self.PatientWaitingRoom.append(Pat)
+        Pat.Administered = True
     
     def ChangeAdmissionTime(self):
         # TODO: Implement this

@@ -10,6 +10,18 @@ from itertools import product
 import copy
 
 class State:
+    # Short Term Reward Weights
+    AMBULANCEDISTANCEREWARD = 3
+    FINISHEDAMBULANCEREWARD = 1
+
+    # Long Term Reward Weights
+    PATIENTFINISHEDDISPATCHINGREWARD = 0.02
+    PATIENTFINISHEDTREATINGREWARD = 10
+    PATIENTDEATHPENALTY = -10
+    PATIENTWAITINGPENALTY = -0.05
+    HOSPITALBACKLOGPENALTY = -2
+    CODEYELLOWPENALTY = -2
+
     # DisasterFrequencyLevel:
     # 1 - Very Low Disaster Frequencies
     # 2 - Low Disaster Frequencies
@@ -46,7 +58,46 @@ class State:
         self.DisasterFrequencyLevel = DisasterFrequencyLevel
         self.Time = Time
 
-    
+    def GetLongTermReward(self):
+        LongTermReward = 0
+
+        for Patient in self.Patients:
+            LongTermReward -= Patient.TimeWithoutTreatment * self.PATIENTWAITINGPENALTY * Patient.SeverityLevel
+            if(Patient.Administered):
+                LongTermReward += Patient.SeverityLevel * self.PATIENTFINISHEDDISPATCHINGREWARD
+
+        for Patient in self.FinishedPatients:
+            if(Patient.Alive):
+                LongTermReward += Patient.TimeWithoutTreatment / Patient.SeverityLevel
+                LongTermReward += self.PATIENTFINISHEDTREATINGREWARD
+            else:
+                LongTermReward -= self.PATIENTDEATHPENALTY
+
+        for Hospital in self.Hospitals:
+            if Hospital.CodeYellow:
+                LongTermReward += self.CODEYELLOWPENALTY
+            
+            # TODO: Implement Backlog penalty
+
+        return LongTermReward
+
+    def GetShortTermReward(self, ActionList):
+        ShortTermReward = 0
+        
+        for Ambulance, Hospital in ActionList:
+            ShortTermReward += self.AMBULANCEDISTANCEREWARD * 1/Ambulance.Location.DistanceTo(Hospital.Location)
+
+        ShortTermReward += self.FINISHEDAMBULANCEREWARD * len(self.FinishedAmbulances)
+
+        return ShortTermReward
+
+    def GetFutureState(self, TimeSkip = 10):
+        for i in range(TimeSkip):
+            self.TimeTick()
+
+            PossibleActions = self.GetPossibleActions()
+            if(len(PossibleActions) > 0):
+                self.SendAmbulances(PossibleActions[random.randint(0,len(PossibleActions) - 1)])
 
     def SpawnEmergency(self):
         # Spawn a new emergency
@@ -201,12 +252,12 @@ class State:
         return S
 
     def Copy(self):
-        CloneState = State(self.Patients, 
+        CloneState = State([Patient.Copy() for Patient in self.Patients], 
                            [Hospital.Copy() for Hospital in self.Hospitals],
                            [Patient.Copy() for Patient in self.FinishedPatients], 
                            [Ambulance.Copy() for Ambulance in self.Ambulances], 
                            [Ambulance.Copy() for Ambulance in self.FinishedAmbulances],
-                           self.DisasterFrequencyLevel, 
-                           self.Time, 
+                           copy.deepcopy(self.DisasterFrequencyLevel), 
+                           copy.deepcopy(self.Time), 
                            self.IDGenerator.Copy())
         return CloneState

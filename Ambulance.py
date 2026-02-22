@@ -1,6 +1,7 @@
 import Coord
 import Patient
 import Hospital
+import copy
 
 class Ambulance:
     def __init__(self, ID: int, 
@@ -48,10 +49,10 @@ class Ambulance:
         return String
     
     def Copy(self):
-        return Ambulance(self.ID,
+        return Ambulance(copy.deepcopy(self.ID),
                          self.Patient.Copy(),
                          self.DestinationHospital.Copy() if self.DestinationHospital is not None else None,
                          self.Location.Copy(),
                          self.UnitVector.Copy() if self.UnitVector is not None else None,
-                         self.ApproachingHospital,
-                         self.Transporting)
+                         copy.deepcopy(self.ApproachingHospital),
+                         copy.deepcopy(self.Transporting))

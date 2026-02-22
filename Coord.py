@@ -25,6 +25,8 @@ class Coord:
         return self.X == C.X and self.Y == C.Y
 
     def __truediv__(self, Factor : float):
+        if(Factor) == 0:
+            return Coord(0,0)
         return Coord(self.X/Factor, self.Y/Factor)
 
     def UnitVector(self):

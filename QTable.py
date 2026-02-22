@@ -3,6 +3,7 @@ class QTable:
         self.QTable = {}
     
     def Access(self, State, Action):
+        print((State, Action))
         if (State, Action) not in self.QTable:
             return 0
         return self.QTable[(State, Action)]
