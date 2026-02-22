@@ -1,17 +1,71 @@
 import Patient
+import random
 
 class Hospital:
-    def __init__(self, ID, Coord, BedCapacity, NumDoctors, 
-                 FacilityAAvailable, FacilityBAvailable, FacilityCAvailable):
+    def __init__(self, 
+                 ID, 
+                 Coord, 
+                 BedCapacity, 
+                 NumDoctors, 
+                 FacilityAAvailable, 
+                 FacilityBAvailable, 
+                 FacilityCAvailable, 
+                 MedianAdmissionTime,
+                 BedsTaken = 0,
+                 CodeYellow = False,
+                 PatientWaitingRoom = [],
+                 PatientTreating = [],
+                 CurrentPatientWaitingTime = 0):
         self.ID = ID
-        self.Coordinate = Coord
+        self.Location = Coord
         self.BedCapacity = BedCapacity
-        self.BedsTaken = 0
-        self.CodeYellow = False
+        self.BedsTaken = BedsTaken
+        self.CodeYellow = CodeYellow
         self.NumDoctors = NumDoctors
         self.FacilityA = FacilityAAvailable
         self.FacilityB = FacilityBAvailable
         self.FacilityC = FacilityCAvailable
+        self.PatientWaitingRoom = PatientWaitingRoom[:]
+        self.PatientTreating = PatientTreating[:]
+        self.MedianAdmissionTime = MedianAdmissionTime
+        self.CurrentPatientWaitingTime = CurrentPatientWaitingTime
+    
+    def Copy(self):
+        return Hospital(self.ID, 
+                        self.Location, 
+                        self.BedCapacity, 
+                        self.NumDoctors,
+                        self.FacilityA, 
+                        self.FacilityB, 
+                        self.FacilityC,
+                        self.MedianAdmissionTime,
+                        self.BedsTaken,
+                        self.CodeYellow,
+                        [Patient.Copy() for Patient in self.PatientWaitingRoom],
+                        [Patient.Copy() for Patient in self.PatientTreating],
+                        self.CurrentPatientWaitingTime)
+
+    def AdministerPatient(self, Pat : Patient):
+        self.BedsTaken = self.BedsTaken + 1
+        self.PatientWaitingRoom.append(Pat)
+    
+    def ChangeAdmissionTime(self):
+        # TODO: Implement this
+        RNG = random.randint(1,100)
+
+    def TimeTick(self):
+        self.ChangeAdmissionTime()
+
+        if len(self.PatientWaitingRoom) > 0:
+            self.CurrentPatientWaitingTime = self.CurrentPatientWaitingTime + 1
+            if(self.CurrentPatientWaitingTime >= self.MedianAdmissionTime):
+                self.PatientWaitingRoom[0].Finish()
+                self.PatientTreating.append(self.PatientWaitingRoom.pop(0))
+                self.CurrentPatientWaitingTime = 0
+    
+    def __str__(self):
+        S = f"Hospital: {self.ID} at {self.Location} with ({self.BedsTaken}/{self.BedCapacity}) Beds, {self.NumDoctors} Doctors, {len(self.PatientWaitingRoom)} Patients Waiting and {self.MedianAdmissionTime} Median Admission Time"
+        return S
         
     # ui:
     def treatable(self, patient):
