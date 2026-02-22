@@ -2,6 +2,10 @@ import streamlit as st
 import pandas as pd
 from datetime import datetime
 import time
+import numpy as np
+import altair as alt
+import os
+import base64
 
 import State  
 
@@ -11,6 +15,8 @@ st.set_page_config(page_title="MedHack Dashboard", layout="wide")
 def ensure_state():
     if "sim" not in st.session_state:
         st.session_state.sim = State.State(DisasterFrequencyLevel=3)
+    if "auto_run" not in st.session_state:
+        st.session_state.auto_run = False
 
 def tick_sim(n: int):
     for _ in range(n):
@@ -21,11 +27,11 @@ def hospitals_df(sim) -> pd.DataFrame:
     for hospital in sim.Hospitals:
         rows.append({
             "HospitalID": hospital.ID,
-            "X": hospital.Coordinate.X,
-            "Y": hospital.Coordinate.Y,
+            "X": hospital.Location.X,         
+            "Y": hospital.Location.Y,         
             "BedsTaken": hospital.BedsTaken,
             "BedCapacity": hospital.BedCapacity,
-            "Occupancy%": (hospital.BedsTaken / hospital.BedCapacity * 100) if hospital.BedCapacity else 100.0,
+            "Occupancy%": round(hospital.BedsTaken / hospital.BedCapacity * 100, 1) if hospital.BedCapacity else 100.0,
             "CodeYellow": hospital.CodeYellow,
             "Doctors": hospital.NumDoctors,
             "FacilityA": hospital.FacilityA,
@@ -78,13 +84,13 @@ def distance_matrix(sim) -> pd.DataFrame:
     for h in hosps:
         col = []
         for a in ambs:
-            col.append(a.Location.DistanceTo(h.Coordinate))
+            col.append(round(a.Location.DistanceTo(h.Location), 2))  # fixed: was h.Coordinate
         data[f"H{h.ID}"] = col
 
     idx = [f"A{a.ID}" for a in ambs]
     return pd.DataFrame(data, index=idx)
 
-# ---------- UI ----------
+# UI
 ensure_state()
 
 st.title("Operations Dashboard")
@@ -101,6 +107,20 @@ with st.sidebar:
     with col_b:
         if st.button("Reset", use_container_width=True):
             st.session_state.sim = State.State(DisasterFrequencyLevel=3)
+            st.session_state.auto_run = False
+
+    st.divider()
+    st.subheader("Auto-run")
+    auto_run_toggle = st.toggle(
+        "Auto-advance 1 tick/sec",
+        value=st.session_state.auto_run
+    )
+    st.session_state.auto_run = auto_run_toggle
+
+    if st.session_state.auto_run:
+        st.success("▶ Running — tables update live")
+    else:
+        st.info("⏸ Paused — use 'Run ticks' to advance")
 
 tab1, tab2, tab3, tab4 = st.tabs(["Ambulance", "Hospitals", "Data (CSV)", "Map"])
 
@@ -125,10 +145,66 @@ with tab3:
         st.dataframe(csv, use_container_width=True, height=420)
     except Exception as e:
         st.error(f"Could not read Hospitals.csv: {e}")
-        
+
 with tab4:
-    st.subheader("Hospital Ambulance Map display")
+    st.subheader("Hospital & Ambulance Map display")
+
+    hdf = hospitals_df(st.session_state.sim).copy()
+    adf = ambulances_df(st.session_state.sim).copy()
+
+    def image_to_base64(path: str) -> str:
+        with open(path, "rb") as f:
+            encoded = base64.b64encode(f.read()).decode("utf-8")
+        return f"data:image/png;base64,{encoded}"
+
+    hospital_icon = image_to_base64("img/hospital.png")
+    ambulance_icon = image_to_base64("img/ambulance.png")
     
-time.sleep(1)
-st.rerun()
+    hdf["icon_image"] = hospital_icon
+    adf["icon_image"] = ambulance_icon
     
+    
+    
+    
+    hospital_layer = (
+        alt.Chart(hdf)
+        .mark_image(width=40, height=40)
+        .encode(
+            x=alt.X("X:Q"),
+            y=alt.Y("Y:Q"),
+            url=alt.Url("icon_image:N"),
+            tooltip=[
+                alt.Tooltip("HospitalID:N"),
+                alt.Tooltip("BedsTaken:Q"),
+                alt.Tooltip("BedCapacity:Q"),
+                alt.Tooltip("Occupancy%:Q"),
+            ],
+        )
+    )
+    
+    ambulance_layer = (
+        alt.Chart(adf)
+        .mark_image(width=30, height=30)
+        .encode(
+            x=alt.X("X:Q"),
+            y=alt.Y("Y:Q"),
+            url=alt.Url("icon_image:N"),
+            tooltip=[
+                alt.Tooltip("AmbulanceID:N"),
+                alt.Tooltip("PatientID:N"),
+                alt.Tooltip("PatientSev:Q"),
+                alt.Tooltip("DestinationHospital:N"),
+                alt.Tooltip("Approaching:N")
+            ],
+        )
+    )
+    
+    chart = (hospital_layer + ambulance_layer).properties(height=1000, width=1000).interactive()
+
+    st.altair_chart(chart, use_container_width=True)
+    
+
+if st.session_state.auto_run:
+    tick_sim(1)
+    time.sleep(1)
+    st.rerun()

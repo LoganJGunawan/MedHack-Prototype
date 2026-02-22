@@ -26,7 +26,7 @@ class Patient:
     # ui: TimeUpdate -> TimeTick
     def TimeTick(self):
         # TODO: actual chances (assume to be 0.5 rn) of mutation 
-        if (random.randint(0, 1) > 0.5 and self.SeverityLevel <= 5):
+        if (random.randint(0, 1) > 0.5 and self.SeverityLevel < 5):
             self.SeverityLevel += 1
             
         self.TimeWithoutTreatment = self.TimeWithoutTreatment + 1
