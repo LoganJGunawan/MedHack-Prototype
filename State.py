@@ -100,42 +100,24 @@ class State:
                 self.SendAmbulances(PossibleActions[random.randint(0,len(PossibleActions) - 1)])
 
     def SpawnEmergency(self):
-        # Spawn a new emergency
-        FacilityNeeded = random.randint(1,6)
-        NewPatient = Patient.Patient(self.IDGenerator.NextPatient(), 
-                             Coord.Coord(random.randint(1,12), random.randint(1,12)),
-                             random.randint(1,5), 
-                                FacilityNeeded == 1,
-                                FacilityNeeded == 2, 
-                                FacilityNeeded == 3)
-        
-        self.Patients.append(NewPatient)
-        
-        # Set an ambulance to pick up this Patient
-        Amb = Ambulance.Ambulance(self.IDGenerator.NextAmbulance(), NewPatient)
-        self.Ambulances.append(Amb)
-
-
-        """
-        RNG = random.randint(1,200)
-        if(RNG > 10 * self.DisasterFrequencyLevel):
+        RNG = random.randint(1,100)
+        Threshold = 10 * self.DisasterFrequencyLevel
+        if(RNG <= Threshold):
             # Spawn a new emergency
             FacilityNeeded = random.randint(1,6)
-            NewPatient = Patient(self.IDGenerator.NextPatient(), random.randint(1,5), 
-                                 FacilityNeeded == 1,
-                                 FacilityNeeded == 2, 
-                                 FacilityNeeded == 3)
+            NewPatient = Patient.Patient(self.IDGenerator.NextPatient(), 
+                                Coord.Coord(random.randint(1,12), random.randint(1,12)),
+                                random.randint(1,5), 
+                                    FacilityNeeded == 1,
+                                    FacilityNeeded == 2, 
+                                    FacilityNeeded == 3)
             
             self.Patients.append(NewPatient)
             
             # Set an ambulance to pick up this Patient
-            Ambulance = Ambulance(self.IDGenerator.NextAmbulance(), NewPatient)
-            self.Ambulances.append(Ambulance)
-
-            # Chance to Spawn another emergency this time tick
-            if(RNG > 15 * self.DisasterFrequencyLevel):
-                self.SpawnEmergency()
-        """
+            Amb = Ambulance.Ambulance(self.IDGenerator.NextAmbulance(), NewPatient)
+            self.Ambulances.append(Amb)
+        
 
     def TimeTick(self):
         self.Time = self.Time + 1
@@ -173,6 +155,9 @@ class State:
         Amb.SetDestination(Hospital)
     
     def SendAmbulances(self, ActionList):
+        if(ActionList is None):
+            return
+        
         for Amb, Hos in ActionList:
             self.SendAmbulance(Amb, Hos)
 
