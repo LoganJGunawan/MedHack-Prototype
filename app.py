@@ -1,0 +1,126 @@
+import streamlit as st
+import pandas as pd
+from datetime import datetime
+
+import State  
+
+st.set_page_config(page_title="MedHack Dashboard", layout="wide")
+
+# ---------- helpers ----------
+def ensure_state():
+    if "sim" not in st.session_state:
+        st.session_state.sim = State.State(DisasterFrequencyLevel=3)
+
+def tick_sim(n: int):
+    for _ in range(n):
+        st.session_state.sim.TimeTick()
+
+def hospitals_df(sim) -> pd.DataFrame:
+    rows = []
+    for h in sim.Hospitals:
+        rows.append({
+            "HospitalID": h.ID,
+            "X": h.Coordinate.X,
+            "Y": h.Coordinate.Y,
+            "BedsTaken": h.BedsTaken,
+            "BedCapacity": h.BedCapacity,
+            "Occupancy%": (h.BedsTaken / h.BedCapacity * 100) if h.BedCapacity else 100.0,
+            "CodeYellow": h.CodeYellow,
+            "Doctors": h.NumDoctors,
+            "FacilityA": h.FacilityA,
+            "FacilityB": h.FacilityB,
+            "FacilityC": h.FacilityC,
+        })
+    return pd.DataFrame(rows)
+
+def ambulances_df(sim) -> pd.DataFrame:
+    rows = []
+    for a in sim.Ambulances:
+        dest = a.DestinationHospital.ID if a.DestinationHospital else None
+        rows.append({
+            "AmbulanceID": a.ID,
+            "X": a.Location.X,
+            "Y": a.Location.Y,
+            "DestinationHospital": dest,
+            "Approaching": a.ApproachingHospital,
+            "PatientID": a.Patient.ID if getattr(a, "Patient", None) else None,
+            "PatientSev": a.Patient.SeverityLevel if getattr(a, "Patient", None) else None,
+            "PatientAlive": a.Patient.Alive if getattr(a, "Patient", None) else None,
+            "NeedsTreatment": a.Patient.NeedTreatment if getattr(a, "Patient", None) else None,
+        })
+    return pd.DataFrame(rows)
+
+def patients_df(sim) -> pd.DataFrame:
+    rows = []
+    for p in sim.Patients:
+        rows.append({
+            "PatientID": p.ID,
+            "X": p.Location.X,
+            "Y": p.Location.Y,
+            "Severity": p.SeverityLevel,
+            "TimeWithoutTreatment": p.TimeWithoutTreatment,
+            "Alive": p.Alive,
+            "NeedsTreatment": p.NeedTreatment,
+            "NeedA": p.FacilityA,
+            "NeedB": p.FacilityB,
+            "NeedC": p.FacilityC,
+        })
+    return pd.DataFrame(rows)
+
+def distance_matrix(sim) -> pd.DataFrame:
+    ambs = sim.Ambulances
+    hosps = sim.Hospitals
+    if not ambs or not hosps:
+        return pd.DataFrame()
+
+    data = {}
+    for h in hosps:
+        col = []
+        for a in ambs:
+            col.append(a.Location.DistanceTo(h.Coordinate))
+        data[f"H{h.ID}"] = col
+
+    idx = [f"A{a.ID}" for a in ambs]
+    return pd.DataFrame(data, index=idx)
+
+# ---------- UI ----------
+ensure_state()
+
+st.title("MedHack Operations Dashboard")
+st.caption(f"Last refreshed: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')} | Sim time: {st.session_state.sim.Time}")
+
+with st.sidebar:
+    st.subheader("Simulation controls")
+    ticks = st.number_input("Ticks per run", min_value=1, max_value=200, value=5, step=1)
+
+    col_a, col_b = st.columns(2)
+    with col_a:
+        if st.button("Run ticks", use_container_width=True):
+            tick_sim(int(ticks))
+    with col_b:
+        if st.button("Reset", use_container_width=True):
+            st.session_state.sim = State.State(DisasterFrequencyLevel=3)
+
+tab1, tab2, tab3 = st.tabs(["Ambulance", "Hospitals", "Data (CSV)"])
+
+with tab1:
+    st.subheader("Ambulances (live state)")
+    st.dataframe(ambulances_df(st.session_state.sim), use_container_width=True, height=260)
+
+    st.subheader("Active Patients (waiting for treatment)")
+    st.dataframe(patients_df(st.session_state.sim), use_container_width=True, height=260)
+
+    st.subheader("Ambulance → Hospital Distance Matrix")
+    st.dataframe(distance_matrix(st.session_state.sim), use_container_width=True, height=320)
+
+with tab2:
+    st.subheader("Hospitals (live state)")
+    st.dataframe(hospitals_df(st.session_state.sim), use_container_width=True, height=380)
+
+with tab3:
+    st.subheader("Hospitals.csv (your provided dataset)")
+    try:
+        csv = pd.read_csv("Hospitals.csv")
+        st.dataframe(csv, use_container_width=True, height=420)
+    except Exception as e:
+        st.error(f"Could not read Hospitals.csv: {e}")

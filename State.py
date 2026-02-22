@@ -1,9 +1,10 @@
-import Hospital
-import Coord
 import Patient
 import Ambulance
 import random
-import IDGenerator
+from IDGenerator import IDGenerator
+
+from Hospital import Hospital
+from Coord import Coord
 
 class State:
     # DisasterFrequencyLevel:
@@ -25,21 +26,23 @@ class State:
         self.Time = 0
         self.DisasterFrequencyLevel = DisasterFrequencyLevel
 
-    def __init__(self, Patients, Hospitals, FinishedPatients, Ambulances, DisasterFrequencyLevel):
+    """def __init__(self, Patients, Hospitals, FinishedPatients, Ambulances, DisasterFrequencyLevel):
         self.Patients = Patients
         self.Hospitals = Hospitals
         self.FinishedPatients = FinishedPatients
-        self.Ambulances = Ambulances
+        self.Ambulances = Ambulances"""
 
     def TimeTick(self):
+        self.Time += 1
+        
         RNG = random.randint(1,200)
         if(RNG > 10 * self.DisasterFrequencyLevel):
             # Spawn a new emergency
             FacilityNeeded = random.randint(1,6)
             NewPatient = Patient(self.IDGenerator.NextPatient(), random.randint(1,5), 
-                                 FacilityNeeded = 1,
-                                 FacilityNeeded = 2, 
-                                 FacilityNeeded = 3)
+                                 FacilityNeeded == 1,
+                                 FacilityNeeded == 2, 
+                                 FacilityNeeded == 3)
             
             self.Patients.append(NewPatient)
             

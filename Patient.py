@@ -1,4 +1,5 @@
 import Coord
+import random
 
 class Patient:
     DEATHTHRESHOLD = 20 # Number of Time units that a Patient can stay without being treated when at Severity 5
@@ -6,7 +7,7 @@ class Patient:
     def __init__(self, ID : int, Location : Coord, SeverityLevel: int, FacilityANeeded : bool, 
                  FacilityBNeeded : bool, FacilityCNeeded : bool):
         self.ID = ID
-        self.SeverityLevel = SeverityLevel
+        self.SeverityLevel = SeverityLevel # assume that 1 is least severe and 5 is most
         self.Location = Location
         self.FacilityA = FacilityANeeded
         self.FacilityB = FacilityBNeeded
@@ -15,8 +16,12 @@ class Patient:
         self.NeedTreatment = True
         self.Alive = True
     
-    def TimeUpdate(self):
-        # TODO: Add Mutation Chance, Chance that during transit the severity level increases
+    # ui: TimeUpdate -> TimeTick
+    def TimeTick(self):
+        # TODO: actual chances (assume to be 0.5 rn) of mutation 
+        if (random.randint(0, 1) > 0.5 and self.SeverityLevel <= 5):
+            self.SeverityLevel += 1
+            
         self.TimeWithoutTreatment = self.TimeWithoutTreatment + 1
         if(self.TimeWithoutTreatment > self.DEATHTRESHOLD):
             self.Die()
@@ -24,5 +29,5 @@ class Patient:
     def Die(self):
         self.Alive = False
     
-    def Finish(self):
+    def Finish(self): # execute when the patient is already treated
         self.NeedTreatment = False
