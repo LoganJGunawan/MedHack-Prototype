@@ -48,7 +48,7 @@ class State:
         if(Hospitals is None):
             self.Hospitals = [Hospital.Hospital(200, Coord.Coord(2,5), 90, 12, True, True, True, 5),
                               Hospital.Hospital(201, Coord.Coord(5,8), 50, 10, False, True, True, 3),
-                              Hospital.Hospital(202, Coord.Coord(12,12), 20, 4, False, False, False, 2)]
+                              Hospital.Hospital(202, Coord.Coord(9,2), 20, 4, False, False, False, 2)]
         else:
             self.Hospitals = Hospitals[:]
 
