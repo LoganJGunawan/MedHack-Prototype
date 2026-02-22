@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 from datetime import datetime
+import time
 
 import State  
 
@@ -17,19 +18,19 @@ def tick_sim(n: int):
 
 def hospitals_df(sim) -> pd.DataFrame:
     rows = []
-    for h in sim.Hospitals:
+    for hospital in sim.Hospitals:
         rows.append({
-            "HospitalID": h.ID,
-            "X": h.Coordinate.X,
-            "Y": h.Coordinate.Y,
-            "BedsTaken": h.BedsTaken,
-            "BedCapacity": h.BedCapacity,
-            "Occupancy%": (h.BedsTaken / h.BedCapacity * 100) if h.BedCapacity else 100.0,
-            "CodeYellow": h.CodeYellow,
-            "Doctors": h.NumDoctors,
-            "FacilityA": h.FacilityA,
-            "FacilityB": h.FacilityB,
-            "FacilityC": h.FacilityC,
+            "HospitalID": hospital.ID,
+            "X": hospital.Coordinate.X,
+            "Y": hospital.Coordinate.Y,
+            "BedsTaken": hospital.BedsTaken,
+            "BedCapacity": hospital.BedCapacity,
+            "Occupancy%": (hospital.BedsTaken / hospital.BedCapacity * 100) if hospital.BedCapacity else 100.0,
+            "CodeYellow": hospital.CodeYellow,
+            "Doctors": hospital.NumDoctors,
+            "FacilityA": hospital.FacilityA,
+            "FacilityB": hospital.FacilityB,
+            "FacilityC": hospital.FacilityC,
         })
     return pd.DataFrame(rows)
 
@@ -86,7 +87,7 @@ def distance_matrix(sim) -> pd.DataFrame:
 # ---------- UI ----------
 ensure_state()
 
-st.title("MedHack Operations Dashboard")
+st.title("Operations Dashboard")
 st.caption(f"Last refreshed: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')} | Sim time: {st.session_state.sim.Time}")
 
 with st.sidebar:
@@ -101,7 +102,7 @@ with st.sidebar:
         if st.button("Reset", use_container_width=True):
             st.session_state.sim = State.State(DisasterFrequencyLevel=3)
 
-tab1, tab2, tab3 = st.tabs(["Ambulance", "Hospitals", "Data (CSV)"])
+tab1, tab2, tab3, tab4 = st.tabs(["Ambulance", "Hospitals", "Data (CSV)", "Map"])
 
 with tab1:
     st.subheader("Ambulances (live state)")
@@ -124,3 +125,10 @@ with tab3:
         st.dataframe(csv, use_container_width=True, height=420)
     except Exception as e:
         st.error(f"Could not read Hospitals.csv: {e}")
+        
+with tab4:
+    st.subheader("Hospital Ambulance Map display")
+    
+time.sleep(1)
+st.rerun()
+    
