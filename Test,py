@@ -1,6 +1,0 @@
-Test = []
-
-if(Test):
-    print("Yes")
-else:
-    print("NO")

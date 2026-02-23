@@ -10,17 +10,22 @@ from itertools import product
 import copy
 
 class State:
+    # RNG Generators
+    SeededGenerator = None
+    UnseededGenerator = None
+
     # Short Term Reward Weights
     AMBULANCEDISTANCEREWARD = 3
-    FINISHEDAMBULANCEREWARD = 1
 
     # Long Term Reward Weights
-    PATIENTFINISHEDDISPATCHINGREWARD = 0.02
-    PATIENTFINISHEDTREATINGREWARD = 10
-    PATIENTDEATHPENALTY = -10
-    PATIENTWAITINGPENALTY = -0.05
-    HOSPITALBACKLOGPENALTY = -2
-    CODEYELLOWPENALTY = -2
+    PATIENTFINISHEDDISPATCHINGREWARD = 10
+    PATIENTFINISHEDTREATINGREWARD = 50
+    PATIENTDEATHPENALTY = -100
+    PATIENTWAITINGPENALTY = -5
+    HOSPITALBACKLOGPENALTY = -0.1
+    CODEYELLOWPENALTY = -40
+
+    MAXLENGTH = 50
 
     # DisasterFrequencyLevel:
     # 1 - Very Low Disaster Frequencies
@@ -36,7 +41,9 @@ class State:
                  FinishedAmbulances = [],
                  DisasterFrequencyLevel = 3,
                  Time = 0,
-                 IDGen = None):
+                 IDGen = None,
+                 Seed = None,
+                 SeededGeneratorState = None):
         
         if(IDGen is None):
             self.IDGenerator = IDGenerator.IDGenerator()
@@ -45,24 +52,36 @@ class State:
 
         self.Patients = Patients[:]
         
-        if(Hospitals is None):
-            self.Hospitals = [Hospital.Hospital(200, Coord.Coord(2,5), 90, 12, True, True, True, 5),
-                              Hospital.Hospital(201, Coord.Coord(5,8), 50, 10, False, True, True, 3),
-                              Hospital.Hospital(202, Coord.Coord(9,2), 20, 4, False, False, False, 2)]
-        else:
-            self.Hospitals = Hospitals[:]
-
         self.FinishedPatients = FinishedPatients[:]
         self.Ambulances = Ambulances[:]
         self.FinishedAmbulances = FinishedAmbulances[:]
         self.DisasterFrequencyLevel = DisasterFrequencyLevel
         self.Time = Time
 
+        self.UnseededGenerator = random.Random()
+
+        if Seed is not None:
+            self.SeededGenerator = random.Random(Seed)
+        else:
+            self.SeededGenerator = random.Random()
+        
+        if SeededGeneratorState is not None:
+            self.SeededGenerator.setstate(SeededGeneratorState)
+        
+        if(Hospitals is None):
+            self.Hospitals = [Hospital.Hospital(200, Coord.Coord(self.SeededGenerator.randint(1, self.MAXLENGTH), self.SeededGenerator.randint(1, self.MAXLENGTH)), 30, True, True, True, self.SeededGenerator.randint(3,7)),
+                              Hospital.Hospital(200, Coord.Coord(self.SeededGenerator.randint(1, self.MAXLENGTH), self.SeededGenerator.randint(1, self.MAXLENGTH)), 60, False, False, False, self.SeededGenerator.randint(3,7)),
+                              Hospital.Hospital(200, Coord.Coord(self.SeededGenerator.randint(1, self.MAXLENGTH), self.SeededGenerator.randint(1, self.MAXLENGTH)), 40, True, False, True, self.SeededGenerator.randint(3,7)),
+                              Hospital.Hospital(201, Coord.Coord(self.SeededGenerator.randint(1, self.MAXLENGTH), self.SeededGenerator.randint(1, self.MAXLENGTH)), 50, False, True, True, self.SeededGenerator.randint(3,7)),
+                              Hospital.Hospital(202, Coord.Coord(self.SeededGenerator.randint(1, self.MAXLENGTH), self.SeededGenerator.randint(1, self.MAXLENGTH)), 20, False, True, False, self.SeededGenerator.randint(3,7))]
+        else:
+            self.Hospitals = Hospitals[:]
+
     def GetLongTermReward(self):
         LongTermReward = 0
 
         for Patient in self.Patients:
-            LongTermReward -= Patient.TimeWithoutTreatment * self.PATIENTWAITINGPENALTY * Patient.SeverityLevel
+            LongTermReward += Patient.TimeWithoutTreatment * self.PATIENTWAITINGPENALTY * Patient.SeverityLevel
             if(Patient.Administered):
                 LongTermReward += Patient.SeverityLevel * self.PATIENTFINISHEDDISPATCHINGREWARD
 
@@ -71,59 +90,70 @@ class State:
                 LongTermReward += Patient.TimeWithoutTreatment / Patient.SeverityLevel
                 LongTermReward += self.PATIENTFINISHEDTREATINGREWARD
             else:
-                LongTermReward -= self.PATIENTDEATHPENALTY
+                LongTermReward += self.PATIENTDEATHPENALTY
 
         for Hospital in self.Hospitals:
             if Hospital.CodeYellow:
                 LongTermReward += self.CODEYELLOWPENALTY
             
-            # TODO: Implement Backlog penalty
+            LongTermReward += self.HOSPITALBACKLOGPENALTY * Hospital.MedianAdmissionTime * len(Hospital.PatientWaitingRoom)
 
         return LongTermReward
 
-    def GetShortTermReward(self, ActionList):
-        ShortTermReward = 0
-        
-        for Ambulance, Hospital in ActionList:
-            ShortTermReward += self.AMBULANCEDISTANCEREWARD * 1/(Ambulance.Location.DistanceTo(Hospital.Location)+0.1)
-
-        ShortTermReward += self.FINISHEDAMBULANCEREWARD * len(self.FinishedAmbulances)
-
-        return ShortTermReward
-
     def GetFutureState(self, TimeSkip = 10):
         for i in range(TimeSkip):
-            self.TimeTick()
+            self.TimeTick(Seeded = False)
 
             PossibleActions = self.GetPossibleActions()
             if(len(PossibleActions) > 0):
                 self.SendAmbulances(PossibleActions[random.randint(0,len(PossibleActions) - 1)])
 
-    def SpawnEmergency(self):
-        RNG = random.randint(1,100)
+    def SpawnEmergency(self, Seeded = True):
+        RNG = self.SeededGenerator.randint(1,100)
         Threshold = 10 * self.DisasterFrequencyLevel
         if(RNG <= Threshold):
             # Spawn a new emergency
-            FacilityNeeded = random.randint(1,6)
+            FacilityNeeded = self.SeededGenerator.randint(1,30) if Seeded else self.UnseededGenerator.randint(1,6)
             NewPatient = Patient.Patient(self.IDGenerator.NextPatient(), 
-                                Coord.Coord(random.randint(1,12), random.randint(1,12)),
-                                random.randint(1,5), 
-                                    FacilityNeeded == 1,
-                                    FacilityNeeded == 2, 
-                                    FacilityNeeded == 3)
+                                        Coord.Coord(self.SeededGenerator.randint(1, self.MAXLENGTH) if Seeded else self.UnseededGenerator.randint(1, self.MAXLENGTH), 
+                                                    self.SeededGenerator.randint(1, self.MAXLENGTH) if Seeded else self.UnseededGenerator.randint(1, self.MAXLENGTH)),
+                                        self.SeededGenerator.randint(1,5) if Seeded else self.UnseededGenerator.randint(1,5), 
+                                            FacilityNeeded == 1,
+                                            FacilityNeeded == 2, 
+                                            FacilityNeeded == 3)
             
             self.Patients.append(NewPatient)
             
             # Set an ambulance to pick up this Patient
             Amb = Ambulance.Ambulance(self.IDGenerator.NextAmbulance(), NewPatient)
             self.Ambulances.append(Amb)
-        
 
-    def TimeTick(self, Tick = 1):
+    def ClosestValidHospital(self, Patient):
+        ClosestDistance = None
+        ClosestHospital = None
+
+        for Hospital in self.Hospitals:
+            if Patient.FacilityA and not Hospital.FacilityA:
+                continue
+
+            if Patient.FacilityB and not Hospital.FacilityB:
+                continue
+
+            if Patient.FacilityC and not Hospital.FacilityC:
+                continue
+
+            Distance = Patient.Location.DistanceTo(Hospital)
+            if ClosestDistance == None or Distance < ClosestDistance:
+                ClosestDistance = Distance
+                ClosestHospital = Hospital
+        
+        return ClosestHospital
+
+    def TimeTick(self, Tick = 1, Seeded = True):
         for i in range(Tick):
             self.Time = self.Time + 1
 
-            self.SpawnEmergency()
+            self.SpawnEmergency(Seeded)
 
             DeletingAmbulances = []
 
@@ -183,7 +213,7 @@ class State:
 
             # Add new assignments
             for Ambulance, Hospital in zip(FreeAmbulances, Assignment):
-                if(Hospital.CodeYellow):
+                if(Hospital.CodeYellow and Ambulance.Patient.SeverityLevel < 5):
                     Skip = True
                     continue
 
@@ -245,5 +275,7 @@ class State:
                            [Ambulance.Copy() for Ambulance in self.FinishedAmbulances],
                            copy.deepcopy(self.DisasterFrequencyLevel), 
                            copy.deepcopy(self.Time), 
-                           self.IDGenerator.Copy())
+                           self.IDGenerator.Copy(),
+                           None,
+                           self.SeededGenerator.getstate())
         return CloneState
