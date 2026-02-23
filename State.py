@@ -85,7 +85,7 @@ class State:
         ShortTermReward = 0
         
         for Ambulance, Hospital in ActionList:
-            ShortTermReward += self.AMBULANCEDISTANCEREWARD * 1/Ambulance.Location.DistanceTo(Hospital.Location)
+            ShortTermReward += self.AMBULANCEDISTANCEREWARD * 1/(Ambulance.Location.DistanceTo(Hospital.Location)+0.1)
 
         ShortTermReward += self.FINISHEDAMBULANCEREWARD * len(self.FinishedAmbulances)
 
@@ -119,37 +119,38 @@ class State:
             self.Ambulances.append(Amb)
         
 
-    def TimeTick(self):
-        self.Time = self.Time + 1
+    def TimeTick(self, Tick = 1):
+        for i in range(Tick):
+            self.Time = self.Time + 1
 
-        self.SpawnEmergency()
+            self.SpawnEmergency()
 
-        DeletingAmbulances = []
+            DeletingAmbulances = []
 
-        for Ambulance in self.Ambulances:
-            Ambulance.TimeTick()
+            for Ambulance in self.Ambulances:
+                Ambulance.TimeTick()
 
-            if(not Ambulance.Transporting):
-                DeletingAmbulances.insert(0, Ambulance)
-                self.FinishedAmbulances.append(Ambulance)
-        
-        for Ambulance in DeletingAmbulances:
-            self.Ambulances.remove(Ambulance)
+                if(not Ambulance.Transporting):
+                    DeletingAmbulances.insert(0, Ambulance)
+                    self.FinishedAmbulances.append(Ambulance)
+            
+            for Ambulance in DeletingAmbulances:
+                self.Ambulances.remove(Ambulance)
 
-        for Hospital in self.Hospitals:
-            Hospital.TimeTick()
+            for Hospital in self.Hospitals:
+                Hospital.TimeTick()
 
-        DeletingPatients = []
+            DeletingPatients = []
 
-        for Patient in self.Patients:
-            Patient.TimeTick()
+            for Patient in self.Patients:
+                Patient.TimeTick()
 
-            if(not Patient.NeedTreatment):
-                DeletingPatients.insert(0, Patient)
-                self.FinishedPatients.append(Patient)
+                if(not Patient.NeedTreatment):
+                    DeletingPatients.insert(0, Patient)
+                    self.FinishedPatients.append(Patient)
 
-        for Patient in DeletingPatients:
-            self.Patients.remove(Patient)
+            for Patient in DeletingPatients:
+                self.Patients.remove(Patient)
 
     def SendAmbulance(self, Amb : Ambulance, Hospital : Hospital):
         Amb.SetDestination(Hospital)
@@ -166,7 +167,7 @@ class State:
 
         FreeAmbulances = [Ambulance for Ambulance in self.Ambulances if Ambulance.DestinationHospital is None]
         if(len(FreeAmbulances) == 0):
-            return [None]
+            return PossibleActions
 
         HospitalOptions = self.Hospitals
         AllAssignments = product(HospitalOptions, repeat=len(FreeAmbulances))

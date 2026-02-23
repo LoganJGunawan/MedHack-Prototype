@@ -29,14 +29,22 @@ def CalculateQValue(State : State, Print = False):
         
         ImmediateReward = State.GetShortTermReward(PossibleAction)
         QDelta = LEARNINGRATE * (ImmediateReward + DISCOUNT * MaxScore -  Q.Access(State, PossibleAction))
+        
         Q.Add(State, PossibleAction, QDelta)
 
         if Print:
-            print(f"Action: ({PossibleAction[0].ID}, {PossibleAction[1].ID}) Immediate Reward: {ImmediateReward} Max Long Term Reward: {MaxScore} Q-Value: {Q.Access(State, PossibleAction)}")
+            S = "Action: "
+            for Amb, Hos in PossibleAction:
+                S += f"({Amb.ID}, {Hos.ID}), "
+            S += f" | Immediate Reward: {ImmediateReward} | Max Long Term Reward: {MaxScore} | Q-Value: {Q.Access(State, PossibleAction)}"
+            print(S)
 
 
 
 if __name__ == "__main__":
     Sim = State.State()
-    Sim.TimeTick()
-    CalculateQValue(Sim)
+    Sim.TimeTick(12)
+
+    PossibleActions = Sim.GetPossibleActions()
+    if(PossibleActions):
+        CalculateQValue(Sim, True)
