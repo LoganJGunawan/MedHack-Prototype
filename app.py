@@ -33,10 +33,13 @@ def hospitals_df(sim) -> pd.DataFrame:
             "BedCapacity": hospital.BedCapacity,
             "Occupancy%": round(hospital.BedsTaken / hospital.BedCapacity * 100, 1) if hospital.BedCapacity else 100.0,
             "CodeYellow": hospital.CodeYellow,
-            "Doctors": hospital.NumDoctors,
             "FacilityA": hospital.FacilityA,
             "FacilityB": hospital.FacilityB,
             "FacilityC": hospital.FacilityC,
+            "PatientWaitingRoom": hospital.PatientWaitingRoom,
+            "PatientTreating": hospital.PatientTreating,
+            "MedianAdmissionTime": hospital.MedianAdmissionTime,
+            "CurrentPatientWaitingTime": hospital.CurrentPatientWaitingTime
         })
     return pd.DataFrame(rows)
 
@@ -118,9 +121,9 @@ with st.sidebar:
     st.session_state.auto_run = auto_run_toggle
 
     if st.session_state.auto_run:
-        st.success("▶ Running — tables update live")
+        st.success("▶ Running - tables update live")
     else:
-        st.info("⏸ Paused — use 'Run ticks' to advance")
+        st.info("⏸ Paused - use 'Run ticks' to advance")
 
 tab1, tab2, tab3, tab4 = st.tabs(["Ambulance", "Hospitals", "Data (CSV)", "Map"])
 
