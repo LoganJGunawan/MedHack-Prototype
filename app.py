@@ -115,51 +115,18 @@ def distance_matrix(sim) -> pd.DataFrame:
     idx = [f"A{a.ID}" for a in ambs]
     return pd.DataFrame(data, index=idx)
 
-def run_benchmark(seeds, playcap, disaster_level, qtable_params, warmup_ticks=100):
+def run_benchmark(seeds, playcap, disaster_level, qtable_params):
 
     results = []
     progress = st.progress(0, text="Running simulations...")
-    total = len(seeds) * 2 + 1
+    total = len(seeds) * 2
     done = 0
 
     lr, ts, disc, cc = qtable_params
 
-
-    progress.progress(0, text=f"Pre-training QTable on {len(seeds)} seeds × {warmup_ticks} ticks...")
-    trainer = QTableSimulator.QTableSimulator(lr, ts, disc, cc, seeds[0])
-    trainer.Sim.DisasterFrequencyLevel = disaster_level
-
-    trainer.PLAYCAP = warmup_ticks
-
-    if warmup_ticks > 0:
-        for s in seeds:
-            trainer = QTableSimulator.QTableSimulator(lr, ts, disc, cc, s)
-            trainer.Sim.DisasterFrequencyLevel = disaster_level
-            trainer.PLAYCAP = warmup_ticks
-            trainer.AutoPlay()
-
-    pretrained_q = copy.deepcopy(trainer.Q)  # snapshot trained Q
-    done += 1
-    progress.progress(done / total, text="Pre-training done. Running evaluation...")
-
-    # helper: create AV simulator with consistent seeding
-    def make_av(seed):
-        try:
-            return AVSimulator.AVSimulator(StateSeed=seed)
-        except TypeError:
-            return AVSimulator.AVSimulator(seed)
-
-    # helper: create QTable simulator with consistent seeding
-    def make_qt(seed):
-        qt = QTableSimulator.QTableSimulator(lr, ts, disc, cc, seed)
-        qt.Sim.DisasterFrequencyLevel = disaster_level
-        qt.PLAYCAP = playcap
-        qt.Q = copy.deepcopy(pretrained_q)
-        return qt
-
     for seed in seeds:
         # ---- AV ----
-        av = make_av(seed)
+        av = AVSimulator.AVSimulator(StateSeed=seed)
         av.Sim.DisasterFrequencyLevel = disaster_level
         av.PLAYCAP = playcap
         av.AutoPlay()
@@ -182,15 +149,11 @@ def run_benchmark(seeds, playcap, disaster_level, qtable_params, warmup_ticks=10
         progress.progress(done / total, text=f"Evaluating... ({done}/{total})")
 
         # ---- QTable (AI) ----
-        qt = make_qt(seed)
-
-        for attr in ["Epsilon", "epsilon", "EPSILON"]:
-            if hasattr(qt, attr):
-                setattr(qt, attr, 0.0)
-
-        q_before = copy.deepcopy(qt.Q)
+        # Same as running QTableSimulator standalone: fresh Q-table, learns during AutoPlay
+        qt = QTableSimulator.QTableSimulator(lr, ts, disc, cc, seed)
+        qt.Sim.DisasterFrequencyLevel = disaster_level
+        qt.PLAYCAP = playcap
         qt.AutoPlay()
-        qt.Q = q_before  # freeze (best-effort)
 
         qt_score = qt.Sim.GetLongTermReward()
         qt_alive = sum(1 for p in qt.Sim.FinishedPatients if p.Alive)
@@ -366,9 +329,7 @@ with tab4:
         num_seeds  = st.slider("Number of seeds", 2, 10, 5)
         seed_start = st.number_input("Starting seed", 1, 100, 1, step=1)
     with col2:
-        playcap    = st.slider("Ticks per run (PLAYCAP)", 1, 100, 50, step=1)
-        warmup_ticks = st.slider("QTable warmup ticks (pre-training)", 0, 200, 100, step=10,
-                                  help="extra ticks to pre-train the QTable before the measured benchmark runs. More = better Q-values but slower.")
+        playcap    = st.slider("Ticks per run (PLAYCAP)", 1, 500, 200, step=10)
     with col3:
         disaster_lv = st.slider("Disaster frequency level", 1, 5, 3)
 
@@ -380,7 +341,6 @@ with tab4:
             playcap,
             disaster_lv,
             qtable_params=(FIXED_LR, FIXED_TIMESKIP, FIXED_DISCOUNT, FIXED_CLONECOUNT),
-            warmup_ticks=warmup_ticks,
         )
         st.session_state.bench_df = df
 
