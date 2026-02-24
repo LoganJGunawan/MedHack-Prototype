@@ -34,10 +34,14 @@ class Ambulance:
             return
 
         if(self.ApproachingHospital):
-            self.DestinationHospital.AdministerPatient(self.Patient)
-            self.Transporting = None
+            Success = self.DestinationHospital.AdministerPatient(self.Patient)
+            if Success:
+                self.Transporting = None
+            else:
+                self.DestinationHospital = None
         else:
             self.Location = self.Location + self.UnitVector
+            self.Patient.Location = self.Location
             self.ApproachingHospital = self.Location.DistanceTo(self.DestinationHospital.Location) <= 1
 
     def __str__(self):

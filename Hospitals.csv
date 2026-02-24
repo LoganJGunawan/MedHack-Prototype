@@ -1,4 +1,0 @@
-HospitalName,Longitude,Latitude,NumBeds,NumDoctors,FacilityA,FacilityB,FacilityC,CodeYellow
-Hospital_A,3,2,20,5,true,false,true,false
-Hospital_B,12,5,25,7,false,true,true,false
-Hospital_C,-5,12,22,5,true,true,true,false
