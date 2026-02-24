@@ -20,10 +20,11 @@ class State:
     # Long Term Reward Weights
     PATIENTFINISHEDDISPATCHINGREWARD = 10
     PATIENTFINISHEDTREATINGREWARD = 50
-    PATIENTDEATHPENALTY = -100
+    PATIENTTREATMENTTIME = 20
+    PATIENTDEATHPENALTY = -50
     PATIENTWAITINGPENALTY = -5
-    HOSPITALBACKLOGPENALTY = -0.1
-    CODEYELLOWPENALTY = -40
+    HOSPITALBACKLOGPENALTY = -1
+    CODEYELLOWPENALTY = -20
 
     MAXLENGTH = 50
 
@@ -70,10 +71,10 @@ class State:
         
         if(Hospitals is None):
             self.Hospitals = [Hospital.Hospital(200, Coord.Coord(self.SeededGenerator.randint(1, self.MAXLENGTH), self.SeededGenerator.randint(1, self.MAXLENGTH)), 30, True, True, True, self.SeededGenerator.randint(3,7)),
-                              Hospital.Hospital(200, Coord.Coord(self.SeededGenerator.randint(1, self.MAXLENGTH), self.SeededGenerator.randint(1, self.MAXLENGTH)), 60, False, False, False, self.SeededGenerator.randint(3,7)),
-                              Hospital.Hospital(200, Coord.Coord(self.SeededGenerator.randint(1, self.MAXLENGTH), self.SeededGenerator.randint(1, self.MAXLENGTH)), 40, True, False, True, self.SeededGenerator.randint(3,7)),
-                              Hospital.Hospital(201, Coord.Coord(self.SeededGenerator.randint(1, self.MAXLENGTH), self.SeededGenerator.randint(1, self.MAXLENGTH)), 50, False, True, True, self.SeededGenerator.randint(3,7)),
-                              Hospital.Hospital(202, Coord.Coord(self.SeededGenerator.randint(1, self.MAXLENGTH), self.SeededGenerator.randint(1, self.MAXLENGTH)), 20, False, True, False, self.SeededGenerator.randint(3,7))]
+                              Hospital.Hospital(201, Coord.Coord(self.SeededGenerator.randint(1, self.MAXLENGTH), self.SeededGenerator.randint(1, self.MAXLENGTH)), 60, False, False, False, self.SeededGenerator.randint(3,7)),
+                              Hospital.Hospital(202, Coord.Coord(self.SeededGenerator.randint(1, self.MAXLENGTH), self.SeededGenerator.randint(1, self.MAXLENGTH)), 40, True, False, True, self.SeededGenerator.randint(3,7)),
+                              Hospital.Hospital(203, Coord.Coord(self.SeededGenerator.randint(1, self.MAXLENGTH), self.SeededGenerator.randint(1, self.MAXLENGTH)), 50, False, True, True, self.SeededGenerator.randint(3,7)),
+                              Hospital.Hospital(204, Coord.Coord(self.SeededGenerator.randint(1, self.MAXLENGTH), self.SeededGenerator.randint(1, self.MAXLENGTH)), 20, False, True, False, self.SeededGenerator.randint(3,7))]
         else:
             self.Hospitals = Hospitals[:]
 
@@ -81,13 +82,17 @@ class State:
         LongTermReward = 0
 
         for Patient in self.Patients:
-            LongTermReward += Patient.TimeWithoutTreatment * self.PATIENTWAITINGPENALTY * Patient.SeverityLevel
+            # For every patient awaiting treatment, apply a penalty for however long they waited
+            # scaled by severity level
+            LongTermReward += (Patient.TimeWithoutTreatment * 
+                               self.PATIENTWAITINGPENALTY * 
+                               Patient.SeverityLevel)
             if(Patient.Administered):
                 LongTermReward += Patient.SeverityLevel * self.PATIENTFINISHEDDISPATCHINGREWARD
 
         for Patient in self.FinishedPatients:
             if(Patient.Alive):
-                LongTermReward += Patient.TimeWithoutTreatment / Patient.SeverityLevel
+                LongTermReward += self.PATIENTTREATMENTTIME * Patient.SeverityLevel / Patient.TimeWithoutTreatment
                 LongTermReward += self.PATIENTFINISHEDTREATINGREWARD
             else:
                 LongTermReward += self.PATIENTDEATHPENALTY
@@ -133,6 +138,9 @@ class State:
         ClosestHospital = None
 
         for Hospital in self.Hospitals:
+            if Hospital.CodeYellow and Patient.SeverityLevel < 5:
+                continue
+
             if Patient.FacilityA and not Hospital.FacilityA:
                 continue
 
@@ -142,7 +150,7 @@ class State:
             if Patient.FacilityC and not Hospital.FacilityC:
                 continue
 
-            Distance = Patient.Location.DistanceTo(Hospital)
+            Distance = Patient.Location.DistanceTo(Hospital.Location)
             if ClosestDistance == None or Distance < ClosestDistance:
                 ClosestDistance = Distance
                 ClosestHospital = Hospital
@@ -279,3 +287,69 @@ class State:
                            None,
                            self.SeededGenerator.getstate())
         return CloneState
+    
+    def __hash__(self):
+        # Create a tuple of hashable representations of key state elements
+        patients_tuple = tuple(
+            (p.ID, p.SeverityLevel, p.Location.X, p.Location.Y, 
+            p.FacilityA, p.FacilityB, p.FacilityC, p.TimeWithoutTreatment)
+            for p in sorted(self.Patients, key=lambda x: x.ID)
+        )
+        
+        ambulances_tuple = tuple(
+            (a.ID, a.Transporting, a.Patient.ID,
+            a.Location.X, a.Location.Y,
+            a.DestinationHospital.ID if a.DestinationHospital else None)
+            for a in sorted(self.Ambulances, key=lambda x: x.ID)
+        )
+        
+        hospitals_tuple = tuple(
+            (h.ID, h.CodeYellow, len(h.PatientWaitingRoom))
+            for h in sorted(self.Hospitals, key=lambda x: x.ID)
+        )
+        
+        return hash((patients_tuple, ambulances_tuple, hospitals_tuple, self.Time))
+
+
+def __eq__(self, other):
+    if not isinstance(other, State):
+        return False
+    
+    if self.Time != other.Time:
+        return False
+    
+    if len(self.Patients) != len(other.Patients) or len(self.Ambulances) != len(other.Ambulances):
+        return False
+    
+    # Compare patients by ID
+    self_patients = sorted(self.Patients, key=lambda x: x.ID)
+    other_patients = sorted(other.Patients, key=lambda x: x.ID)
+    
+    for sp, op in zip(self_patients, other_patients):
+        if (sp.ID != op.ID or sp.SeverityLevel != op.SeverityLevel or
+            sp.Location.X != op.Location.X or sp.Location.Y != op.Location.Y or
+            sp.FacilityA != op.FacilityA or sp.FacilityB != op.FacilityB or sp.FacilityC != op.FacilityC or
+            sp.TimeWithoutTreatment != op.TimeWithoutTreatment):
+            return False
+    
+    # Compare ambulances by ID
+    self_ambulances = sorted(self.Ambulances, key=lambda x: x.ID)
+    other_ambulances = sorted(other.Ambulances, key=lambda x: x.ID)
+    
+    for sa, oa in zip(self_ambulances, other_ambulances):
+        if (sa.ID != oa.ID or sa.Transporting != oa.Transporting or
+            (sa.Patient.ID if sa.Patient else None) != (oa.Patient.ID if oa.Patient else None) or
+            sa.CurrentLocation.X != oa.CurrentLocation.X or sa.CurrentLocation.Y != oa.CurrentLocation.Y or
+            (sa.DestinationHospital.ID if sa.DestinationHospital else None) != (oa.DestinationHospital.ID if oa.DestinationHospital else None)):
+            return False
+    
+    # Compare hospital states
+    self_hospitals = sorted(self.Hospitals, key=lambda x: x.ID)
+    other_hospitals = sorted(other.Hospitals, key=lambda x: x.ID)
+    
+    for sh, oh in zip(self_hospitals, other_hospitals):
+        if (sh.ID != oh.ID or sh.CodeYellow != oh.CodeYellow or
+            len(sh.PatientWaitingRoom) != len(oh.PatientWaitingRoom)):
+            return False
+    
+    return True

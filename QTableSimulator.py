@@ -1,6 +1,7 @@
 import Simulator
 import State
 import QTable
+from itertools import product
 
 class QTableSimulator(Simulator.Simulator):
     def __init__(self, LearningRate, TimeSkip, Discount, CloneCount, Seed):
@@ -52,7 +53,7 @@ class QTableSimulator(Simulator.Simulator):
                 if(Ambulance.Patient.FacilityC and not Hospital.FacilityC):
                     Skip = True
                     continue
-
+                
                 Action.append((Ambulance, Hospital))
             
             if(Skip):
@@ -82,6 +83,8 @@ class QTableSimulator(Simulator.Simulator):
                 if MaxScore == None or CloneScore > MaxScore:
                     MaxScore = CloneScore
             
+            # REMOVED IMMEDIATE REWARD BECAUSE IMMEDIATE REWARD DOES NOT SEEM TO APPEAR WITHIN THE CIRCUMSTANCES OF THE SCENARIO
+            
             #ImmediateReward = State.GetShortTermReward(PossibleAction)
             #QDelta = self.LEARNINGRATE * (ImmediateReward + self.DISCOUNT * MaxScore -  self.Q.Access(State, PossibleAction))
             
@@ -106,6 +109,6 @@ class QTableSimulator(Simulator.Simulator):
     
 
 if __name__ == "__main__":
-    QSim = QTableSimulator(0.5, 50, 0.9, 30, 5)
+    QSim = QTableSimulator(0.1, 25, 0.9, 30, 5)
     QSim.AutoPlay()
     QSim.GetStats()
