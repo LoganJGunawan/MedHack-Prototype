@@ -5,6 +5,7 @@ from itertools import product
 
 class QTableSimulator(Simulator.Simulator):
     def __init__(self, LearningRate, TimeSkip, Discount, CloneCount, Seed):
+        # QSim = QTableSimulator(0.1, 25, 0.9, 30, 5)
         self.LEARNINGRATE = LearningRate
         self.TIMESKIP = TimeSkip
         self.DISCOUNT = Discount

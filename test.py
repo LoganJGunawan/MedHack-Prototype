@@ -9,6 +9,6 @@ st.title("tsting pic existance")
 
 
 st.write(os.path.exists("img/hospital.png"))
-st.image('img/hospital.png', caption='fcking hospital image')
+st.image('img/hospital.png', caption=' hospital image')
 
 

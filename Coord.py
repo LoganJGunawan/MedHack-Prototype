@@ -22,7 +22,10 @@ class Coord:
         return Coord(self.X/Factor, self.Y/Factor)
 
     def UnitVector(self):
-        return self / self.DistanceTo(Coord(0,0))
+        dist = self.DistanceTo(Coord(0,0))
+        if dist == 0:
+            return Coord(0, 0)
+        return self / dist
     
     def __str__(self):
         return f"({self.X},{self.Y})"
@@ -34,12 +37,12 @@ class Coord:
         
         return math.sqrt((C.X - self.X)**2 + (C.Y - self.Y)**2)
     
-    # methods for ui
+    # method for ui
+    def Copy(self):
+        return Coord(self.X, self.Y)
+
     def __add__(self, C):
         if not isinstance(C, Coord):
             return NotImplemented
         
         return Coord(self.X + C.X, self.Y +  C.Y)
-    
-    def Copy(self):
-        return Coord(self.X, self.Y)
