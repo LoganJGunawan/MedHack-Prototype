@@ -41,8 +41,8 @@ def hospitals_df(sim) -> pd.DataFrame:
             "FacilityA": hospital.FacilityA,
             "FacilityB": hospital.FacilityB,
             "FacilityC": hospital.FacilityC,
-            "PatientWaitingRoom": hospital.PatientWaitingRoom,
-            "PatientTreating": hospital.PatientTreating,
+            "PatientWaitingRoom": len(hospital.PatientWaitingRoom),
+            "PatientTreating": len(hospital.PatientTreating),
             "MedianAdmissionTime": hospital.MedianAdmissionTime,
             "CurrentPatientWaitingTime": hospital.CurrentPatientWaitingTime
         })
