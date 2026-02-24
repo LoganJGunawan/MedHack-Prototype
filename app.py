@@ -135,7 +135,7 @@ def run_benchmark(seeds, playcap, disaster_level, qtable_params):
         done += 1
         progress.progress(done / total, text=f"Running simulations... ({done}/{total})")
 
-        # QTable
+        # QTable — always uses the fixed params
         lr, ts, disc, cc = qtable_params
         qt = QTableSimulator.QTableSimulator(lr, ts, disc, cc, seed)
         qt.Sim.DisasterFrequencyLevel = disaster_level
@@ -291,24 +291,46 @@ with tab5:
     st.subheader("AV vs QTable Benchmark")
     st.divider()
 
+    # Fixed Q-learning hyperparameters 不要滑动的？
+    FIXED_LR         = 0.1
+    FIXED_TIMESKIP   = 25
+    FIXED_DISCOUNT   = 0.9
+    FIXED_CLONECOUNT = 30
+    FIXED_SEED       = 5
+
+    st.markdown(
+        f"""
+        **Fixed Q-learning params:**
+            - LearningRate: `{FIXED_LR}`
+            - TimeSkip: `{FIXED_TIMESKIP}`
+            - Discount: `{FIXED_DISCOUNT}`
+            - CloneCount: `{FIXED_CLONECOUNT}`
+            - Seed (live sim init): `{FIXED_SEED}`
+        """
+    )
+
+    st.divider() ########
+
     col1, col2, col3 = st.columns(3)
     with col1:
         num_seeds  = st.slider("Number of seeds", 2, 10, 5)
         seed_start = st.number_input("Starting seed", 1, 100, 1, step=1)
     with col2:
         playcap    = st.slider("Ticks per run (PLAYCAP)", 1, 100, 25, step=1)
-        disaster_lv = st.slider("Disaster frequency level", 1, 5, 3)
     with col3:
-        st.markdown("**QTable hyper-params**")
-        timeskip   = st.slider("TimeSkip",   3, 30, 25)
-        clonecount = st.slider("CloneCount", 1, 50, 30)
+        disaster_lv = st.slider("Disaster frequency level", 1, 5, 3)
 
-    seeds = list(range(int(seed_start), int(seed_start) + num_seeds))
+
+
+
+    seeds = list(range(int(seed_start), int(seed_start) + int(num_seeds)))
 
     if st.button("▶ Run Benchmark", type="primary", use_container_width=True):
         df = run_benchmark(
-            seeds, playcap, disaster_lv,
-            qtable_params=(0.1, timeskip, 0.9, clonecount)
+            seeds,
+            playcap,
+            disaster_lv,
+            qtable_params=(FIXED_LR, FIXED_TIMESKIP, FIXED_DISCOUNT, FIXED_CLONECOUNT),
         )
         st.session_state.bench_df = df
 
@@ -329,7 +351,10 @@ with tab5:
             domain=["AV (Current Procedure)", "QTable (AI)"],
             range=["#f4a261", "#2a9d8f"]
         )
-
+        
+        
+        
+        # score
         score_chart = (
             alt.Chart(df).mark_bar().encode(
                 x=alt.X("Seed:O", title="Seed"),
@@ -341,22 +366,25 @@ with tab5:
         )
         st.altair_chart(score_chart, use_container_width=True)
 
+
+        # wen ding xing
         box_chart = (
-            alt.Chart(df).mark_boxplot(extent="min-max", size=60).encode(
-                x=alt.X("Simulator:N", title=""),
+            alt.Chart(df).mark_boxplot(extent = "min-max", size=60).encode(
+                x=alt.X("Simulator:N", title = ""),
                 y=alt.Y("Score:Q", title="Score"),
-                color=alt.Color("Simulator:N", scale=COLOR_SCALE, legend=None),
-            ).properties(title="Score distribution - which agent is more consistent?", height=350)
+                color=alt.Color("Simulator:N", scale = COLOR_SCALE, legend = None),
+            ).properties(title="Score distribution - consistency comparison", height=350)
         )
         st.altair_chart(box_chart, use_container_width=True)
 
+    
         dead_chart = (
             alt.Chart(df).mark_bar().encode(
-                x=alt.X("Seed:O", title="Seed"),
-                y=alt.Y("Dead:Q", title="Patient Deaths"),
-                color=alt.Color("Simulator:N", scale=COLOR_SCALE),
+                x=alt.X("Seed:O", title = "Seed"),
+                    y=alt.Y("Dead:Q", title = "Patient Deaths"), 
+                color=alt.Color("Simulator:N",scale = COLOR_SCALE),
                 xOffset="Simulator:N",
-                tooltip=["Seed:O", "Simulator:N", "Dead:Q", "Alive:Q", "Treated:Q"]
+                tooltip=["Seed:O", "Simulator:N", "Dead:Q",  "Alive:Q", "Treated:Q"]
             ).properties(title="Patient deaths per seed - AV vs QTable (AI)", height=300)
         )
         st.altair_chart(dead_chart, use_container_width=True)
