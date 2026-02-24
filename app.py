@@ -6,26 +6,29 @@ import numpy as np
 import altair as alt
 import os
 import base64
-
-import State  
+import State
+import QTableSimulator  
 
 st.set_page_config(page_title="MedHack Dashboard", layout="wide")
 
 # ---------- helpers ----------
 def ensure_state():
-    if "sim" not in st.session_state:
-        st.session_state.sim = State.State(DisasterFrequencyLevel=3)
+    if "qsim" not in st.session_state:
+        st.session_state.qsim = QTableSimulator.QTableSimulator(
+            LearningRate=0.1, TimeSkip=10, Discount=0.9, CloneCount=5, Seed=5
+        )
+        st.session_state.sim = st.session_state.qsim.Sim
     if "auto_run" not in st.session_state:
         st.session_state.auto_run = False
 
 def tick_sim(n: int):
     for _ in range(n):
-        possible_actions = st.session_state.sim.GetPossibleActions()
-        
-        
+        qsim = st.session_state.qsim
+        possible_actions = qsim.GetOptions(qsim.Sim)
         if possible_actions:
-            st.session_state.sim.SendAmbulances(possible_actions[0])
-        st.session_state.sim.TimeTick()
+            qsim.ChooseAction(qsim.Sim, possible_actions)
+        qsim.Sim.TimeTick()
+        st.session_state.sim = qsim.Sim
 
 def hospitals_df(sim) -> pd.DataFrame:
     rows = []
@@ -114,7 +117,10 @@ with st.sidebar:
             tick_sim(int(ticks))
     with col_b:
         if st.button("Reset", use_container_width=True):
-            st.session_state.sim = State.State(DisasterFrequencyLevel=3)
+            st.session_state.qsim = QTableSimulator.QTableSimulator(
+                    LearningRate=0.1, TimeSkip=10, Discount=0.9, CloneCount=5, Seed=5
+                )
+            st.session_state.sim = st.session_state.qsim.Sim
             st.session_state.auto_run = False
 
     st.divider()
@@ -178,8 +184,8 @@ with tab4:
         alt.Chart(hdf)
         .mark_image(width=80, height=80)
         .encode(
-            x=alt.X("X:Q"),
-            y=alt.Y("Y:Q"),
+            x=alt.X("X:Q", scale=alt.Scale(domain=[0, 36])),
+            y=alt.Y("Y:Q", scale=alt.Scale(domain=[0, 36])),
             url=alt.Url("icon_image:N"),
             tooltip=[
                 alt.Tooltip("HospitalID:N"),
@@ -194,8 +200,8 @@ with tab4:
         alt.Chart(adf)
         .mark_image(width=30, height=30)
         .encode(
-            x=alt.X("X:Q"),
-            y=alt.Y("Y:Q"),
+            x=alt.X("X:Q", scale=alt.Scale(domain=[0, 36])),
+            y=alt.Y("Y:Q", scale=alt.Scale(domain=[0, 36])),
             url=alt.Url("icon_image:N"),
             tooltip=[
                 alt.Tooltip("AmbulanceID:N"),

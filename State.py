@@ -26,7 +26,7 @@ class State:
     HOSPITALBACKLOGPENALTY = -1
     CODEYELLOWPENALTY = -20
 
-    MAXLENGTH = 50
+    MAXLENGTH = 36
 
     # DisasterFrequencyLevel:
     # 1 - Very Low Disaster Frequencies
