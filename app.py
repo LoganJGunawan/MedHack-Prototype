@@ -13,6 +13,10 @@ import QTableSimulator
 import AVSimulator
 import RandomSimulator
 
+
+
+import copy
+
 st.set_page_config(page_title="MedHack Dashboard", layout="wide")
 
 # ---------- helpers ----------
@@ -32,7 +36,8 @@ def tick_sim(n: int):
         qsim = st.session_state.qsim
         possible_actions = qsim.GetOptions(qsim.Sim)
         if possible_actions:
-            capped = possible_actions if len(possible_actions) <= 20 else _random.sample(possible_actions, 20)
+            
+            capped = possible_actions if len(possible_actions) <= 50 else _random.sample(possible_actions, 50)
             qsim.ChooseAction(qsim.Sim, capped)
         qsim.Sim.TimeTick()
         st.session_state.sim = qsim.Sim
@@ -110,51 +115,103 @@ def distance_matrix(sim) -> pd.DataFrame:
     idx = [f"A{a.ID}" for a in ambs]
     return pd.DataFrame(data, index=idx)
 
-def run_benchmark(seeds, playcap, disaster_level, qtable_params):
-    """Run AV and QTable simulators over multiple seeds, return results df."""
+def run_benchmark(seeds, playcap, disaster_level, qtable_params, warmup_ticks=100):
+
     results = []
     progress = st.progress(0, text="Running simulations...")
-    total = len(seeds) * 2
+    total = len(seeds) * 2 + 1
     done = 0
 
-    for seed in seeds:
-        # AV
-        av = AVSimulator.AVSimulator(seed)
-        av.Sim.DisasterFrequencyLevel = disaster_level
-        av.PLAYCAP = playcap
-        av.AutoPlay()
-        av_score   = av.Sim.GetLongTermReward()
-        av_alive   = sum(1 for p in av.Sim.FinishedPatients if p.Alive)
-        av_dead    = sum(1 for p in av.Sim.FinishedPatients if not p.Alive)
-        av_treated = len(av.Sim.FinishedPatients)
-        results.append({
-            "Seed": seed, "Simulator": "AV (Current Procedure)",
-            "Score": round(av_score, 1),
-            "Treated": av_treated, "Alive": av_alive, "Dead": av_dead,
-        })
-        done += 1
-        progress.progress(done / total, text=f"Running simulations... ({done}/{total})")
+    lr, ts, disc, cc = qtable_params
 
-        # QTable — always uses the fixed params
-        lr, ts, disc, cc = qtable_params
+
+    progress.progress(0, text=f"Pre-training QTable on {len(seeds)} seeds × {warmup_ticks} ticks...")
+    trainer = QTableSimulator.QTableSimulator(lr, ts, disc, cc, seeds[0])
+    trainer.Sim.DisasterFrequencyLevel = disaster_level
+
+    trainer.PLAYCAP = warmup_ticks
+
+    if warmup_ticks > 0:
+        for s in seeds:
+            trainer = QTableSimulator.QTableSimulator(lr, ts, disc, cc, s)
+            trainer.Sim.DisasterFrequencyLevel = disaster_level
+            trainer.PLAYCAP = warmup_ticks
+            trainer.AutoPlay()
+
+    pretrained_q = copy.deepcopy(trainer.Q)  # snapshot trained Q
+    done += 1
+    progress.progress(done / total, text="Pre-training done. Running evaluation...")
+
+    # helper: create AV simulator with consistent seeding
+    def make_av(seed):
+        try:
+            return AVSimulator.AVSimulator(StateSeed=seed)
+        except TypeError:
+            return AVSimulator.AVSimulator(seed)
+
+    # helper: create QTable simulator with consistent seeding
+    def make_qt(seed):
         qt = QTableSimulator.QTableSimulator(lr, ts, disc, cc, seed)
         qt.Sim.DisasterFrequencyLevel = disaster_level
         qt.PLAYCAP = playcap
-        qt.AutoPlay()
-        qt_score   = qt.Sim.GetLongTermReward()
-        qt_alive   = sum(1 for p in qt.Sim.FinishedPatients if p.Alive)
-        qt_dead    = sum(1 for p in qt.Sim.FinishedPatients if not p.Alive)
-        qt_treated = len(qt.Sim.FinishedPatients)
+        qt.Q = copy.deepcopy(pretrained_q)
+        return qt
+
+    for seed in seeds:
+        # ---- AV ----
+        av = make_av(seed)
+        av.Sim.DisasterFrequencyLevel = disaster_level
+        av.PLAYCAP = playcap
+        av.AutoPlay()
+
+        av_score = av.Sim.GetLongTermReward()
+        av_alive = sum(1 for p in av.Sim.FinishedPatients if p.Alive)
+        av_dead = sum(1 for p in av.Sim.FinishedPatients if not p.Alive)
+        av_treated = len(av.Sim.FinishedPatients)
+
         results.append({
-            "Seed": seed, "Simulator": "QTable (AI)",
-            "Score": round(qt_score, 1),
-            "Treated": qt_treated, "Alive": qt_alive, "Dead": qt_dead,
+            "Seed": seed,
+            "Simulator": "AV (Current Procedure)",
+            "Score": round(av_score, 1),
+            "Treated": av_treated,
+            "Alive": av_alive,
+            "Dead": av_dead,
         })
+
         done += 1
-        progress.progress(done / total, text=f"Running simulations... ({done}/{total})")
+        progress.progress(done / total, text=f"Evaluating... ({done}/{total})")
+
+        # ---- QTable (AI) ----
+        qt = make_qt(seed)
+
+        for attr in ["Epsilon", "epsilon", "EPSILON"]:
+            if hasattr(qt, attr):
+                setattr(qt, attr, 0.0)
+
+        q_before = copy.deepcopy(qt.Q)
+        qt.AutoPlay()
+        qt.Q = q_before  # freeze (best-effort)
+
+        qt_score = qt.Sim.GetLongTermReward()
+        qt_alive = sum(1 for p in qt.Sim.FinishedPatients if p.Alive)
+        qt_dead = sum(1 for p in qt.Sim.FinishedPatients if not p.Alive)
+        qt_treated = len(qt.Sim.FinishedPatients)
+
+        results.append({
+            "Seed": seed,
+            "Simulator": "QTable (AI)",
+            "Score": round(qt_score, 1),
+            "Treated": qt_treated,
+            "Alive": qt_alive,
+            "Dead": qt_dead,
+        })
+
+        done += 1
+        progress.progress(done / total, text=f"Evaluating... ({done}/{total})")
 
     progress.empty()
     return pd.DataFrame(results)
+
 
 
 # ---------- UI ----------
@@ -189,7 +246,7 @@ with st.sidebar:
     else:
         st.info("⏸ Paused - use 'Run ticks' to advance")
 
-tab1, tab2, tab3, tab4, tab5 = st.tabs(["Ambulance", "Hospitals", "Data (CSV)", "Map", "Benchmark"])
+tab1, tab2, tab3, tab4 = st.tabs(["Ambulance", "Hospitals", "Map", "Benchmark"])
 
 with tab1:
     st.subheader("Ambulances (live state)")
@@ -203,15 +260,8 @@ with tab2:
     st.subheader("Hospitals (live state)")
     st.dataframe(hospitals_df(st.session_state.sim), use_container_width=True, height=380)
 
-with tab3:
-    st.subheader("Hospitals.csv (your provided dataset)")
-    try:
-        csv = pd.read_csv("Hospitals.csv")
-        st.dataframe(csv, use_container_width=True, height=420)
-    except Exception as e:
-        st.error(f"Could not read Hospitals.csv: {e}")
 
-with tab4:
+with tab3:
     st.subheader("Live Map: AV (Current Procedure) vs QTable (AI)")
     st.caption("Both sims started from the same seed - same hospitals, same patient spawns.")
 
@@ -287,7 +337,7 @@ with tab4:
             use_container_width=True
         )
 
-with tab5:
+with tab4:
     st.subheader("AV vs QTable Benchmark")
     st.divider()
 
@@ -316,12 +366,11 @@ with tab5:
         num_seeds  = st.slider("Number of seeds", 2, 10, 5)
         seed_start = st.number_input("Starting seed", 1, 100, 1, step=1)
     with col2:
-        playcap    = st.slider("Ticks per run (PLAYCAP)", 1, 100, 25, step=1)
+        playcap    = st.slider("Ticks per run (PLAYCAP)", 1, 100, 50, step=1)
+        warmup_ticks = st.slider("QTable warmup ticks (pre-training)", 0, 200, 100, step=10,
+                                  help="extra ticks to pre-train the QTable before the measured benchmark runs. More = better Q-values but slower.")
     with col3:
         disaster_lv = st.slider("Disaster frequency level", 1, 5, 3)
-
-
-
 
     seeds = list(range(int(seed_start), int(seed_start) + int(num_seeds)))
 
@@ -331,6 +380,7 @@ with tab5:
             playcap,
             disaster_lv,
             qtable_params=(FIXED_LR, FIXED_TIMESKIP, FIXED_DISCOUNT, FIXED_CLONECOUNT),
+            warmup_ticks=warmup_ticks,
         )
         st.session_state.bench_df = df
 
