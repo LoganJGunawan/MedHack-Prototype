@@ -34,9 +34,12 @@ class Coord:
         
         return math.sqrt((C.X - self.X)**2 + (C.Y - self.Y)**2)
     
-    # method for ui
+    # methods for ui
     def __add__(self, C):
-        if not isinstance(self, Coord):
+        if not isinstance(C, Coord):
             return NotImplemented
         
         return Coord(self.X + C.X, self.Y +  C.Y)
+    
+    def Copy(self):
+        return Coord(self.X, self.Y)

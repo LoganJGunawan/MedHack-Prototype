@@ -20,6 +20,11 @@ def ensure_state():
 
 def tick_sim(n: int):
     for _ in range(n):
+        possible_actions = st.session_state.sim.GetPossibleActions()
+        
+        
+        if possible_actions:
+            st.session_state.sim.SendAmbulances(possible_actions[0])
         st.session_state.sim.TimeTick()
 
 def hospitals_df(sim) -> pd.DataFrame:
