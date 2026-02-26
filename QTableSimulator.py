@@ -73,7 +73,7 @@ class QTableSimulator(Simulator.Simulator):
 
         for PossibleAction in PossibleActions:
             QDelta = 0
-            MaxScore = None
+            MeanScore = 0
 
             for i in range(self.CLONECOUNT):
                 CloneSim = State.Copy()
@@ -81,15 +81,15 @@ class QTableSimulator(Simulator.Simulator):
                 CloneSim.GetFutureState(self.TIMESKIP)
                 CloneScore = CloneSim.GetLongTermReward()
 
-                if MaxScore == None or CloneScore > MaxScore:
-                    MaxScore = CloneScore
+                
+                MeanScore += CloneScore
             
             # REMOVED IMMEDIATE REWARD BECAUSE IMMEDIATE REWARD DOES NOT SEEM TO APPEAR WITHIN THE CIRCUMSTANCES OF THE SCENARIO
             
             #ImmediateReward = State.GetShortTermReward(PossibleAction)
             #QDelta = self.LEARNINGRATE * (ImmediateReward + self.DISCOUNT * MaxScore -  self.Q.Access(State, PossibleAction))
-            
-            QDelta = self.LEARNINGRATE * (MaxScore -  self.Q.Access(State, PossibleAction))
+            MeanScore /= self.CLONECOUNT
+            QDelta = self.LEARNINGRATE * (MeanScore -  self.Q.Access(State, PossibleAction))
 
             self.Q.Add(State, PossibleAction, QDelta)
             ActionQValue = self.Q.Access(State, PossibleAction)
