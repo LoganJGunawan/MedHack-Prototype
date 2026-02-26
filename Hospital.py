@@ -8,6 +8,7 @@ class Hospital:
     SeededGenerator = None
     UnseededGenerator = None
     Counter = None
+    SEEDED = True
 
     def __init__(self, 
                  ID, 
@@ -24,7 +25,8 @@ class Hospital:
                  CurrentPatientWaitingTime = 0,
                  Seed = None,
                  SeededGeneratorState = None,
-                 Counter = None):
+                 Counter = None,
+                 Seeded = True):
         self.ID = ID
         self.Location = Coord
         self.BedCapacity = BedCapacity
@@ -38,6 +40,7 @@ class Hospital:
         self.MedianAdmissionTime = MedianAdmissionTime
         self.CurrentPatientWaitingTime = CurrentPatientWaitingTime
 
+        self.SEEDED = Seeded
         self.UnseededGenerator = random.Random()
 
         if Seed is not None:
@@ -68,12 +71,13 @@ class Hospital:
                         copy.deepcopy(self.CurrentPatientWaitingTime),
                         None,
                         self.SeededGenerator.getstate(),
-                        copy.deepcopy(self.Counter))
+                        copy.deepcopy(self.Counter),
+                        copy.deepcopy(self.SEEDED))
 
-    def AdministerPatient(self, Pat : Patient, Seeded = True):
+    def AdministerPatient(self, Pat : Patient):
         # Mutation Chance: when at the hospital and being triaged. The nurse might
         # determine a patient needed a specific facility
-        Pat.MutationChance()
+        Pat.MutationChance(self.SEEDED)
 
         if Pat.FacilityA and not self.FacilityA:
             return False

@@ -14,7 +14,7 @@ class Ambulance:
         self.ID = ID
         self.DestinationHospital = DestinationHospital
         self.Patient = Patient
-
+        
         if(Location is None):
             self.Location = Patient.Location
         else:

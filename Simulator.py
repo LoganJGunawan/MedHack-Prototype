@@ -11,7 +11,7 @@ class Simulator:
     PLAYCAP = 250
     
     def __init__(self, Seed, DisasterFrequencyLevel = 3):
-        self.Sim = State.State(Seed = Seed, DisasterFrequencyLevel = DisasterFrequencyLevel)
+        self.Sim = State.State(Seed = Seed, DisasterFrequencyLevel = DisasterFrequencyLevel, Seeded = True)
         self.TickCount = 0
 
     

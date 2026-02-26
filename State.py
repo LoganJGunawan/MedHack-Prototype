@@ -13,18 +13,21 @@ class State:
     # RNG Generators
     SeededGenerator = None
     UnseededGenerator = None
+    Seed = 1
 
     # Short Term Reward Weights
-    AMBULANCEDISTANCEREWARD = 3
+    AMBULANCEDISTANCEREWARD = 2
 
+    SEEDED = False
+    
     # Long Term Reward Weights
-    PATIENTFINISHEDDISPATCHINGREWARD = 10
-    PATIENTFINISHEDTREATINGREWARD = 50
+    PATIENTFINISHEDDISPATCHINGREWARD = 2
+    PATIENTFINISHEDTREATINGREWARD = 25
     PATIENTTREATMENTTIME = 20
     PATIENTDEATHPENALTY = -50
-    PATIENTWAITINGPENALTY = -5
-    HOSPITALBACKLOGPENALTY = -1
-    CODEYELLOWPENALTY = -20
+    PATIENTWAITINGPENALTY = -2
+    HOSPITALBACKLOGPENALTY = -10
+    CODEYELLOWPENALTY = -15
 
     MAXLENGTH = 36
 
@@ -44,7 +47,8 @@ class State:
                  Time = 0,
                  IDGen = None,
                  Seed = None,
-                 SeededGeneratorState = None):
+                 SeededGeneratorState = None,
+                 Seeded = True):
         
         if(IDGen is None):
             self.IDGenerator = IDGenerator.IDGenerator()
@@ -62,6 +66,7 @@ class State:
         self.UnseededGenerator = random.Random()
 
         if Seed is not None:
+            self.Seed = Seed
             self.SeededGenerator = random.Random(Seed)
         else:
             self.SeededGenerator = random.Random()
@@ -69,12 +74,14 @@ class State:
         if SeededGeneratorState is not None:
             self.SeededGenerator.setstate(SeededGeneratorState)
         
+        self.SEEDED = Seeded
+        
         if(Hospitals is None):
-            self.Hospitals = [Hospital.Hospital(200, Coord.Coord(self.SeededGenerator.randint(1, self.MAXLENGTH), self.SeededGenerator.randint(1, self.MAXLENGTH)), 30, True, True, True, self.SeededGenerator.randint(3,7)),
-                              Hospital.Hospital(201, Coord.Coord(self.SeededGenerator.randint(1, self.MAXLENGTH), self.SeededGenerator.randint(1, self.MAXLENGTH)), 60, False, False, False, self.SeededGenerator.randint(3,7)),
-                              Hospital.Hospital(202, Coord.Coord(self.SeededGenerator.randint(1, self.MAXLENGTH), self.SeededGenerator.randint(1, self.MAXLENGTH)), 40, True, False, True, self.SeededGenerator.randint(3,7)),
-                              Hospital.Hospital(203, Coord.Coord(self.SeededGenerator.randint(1, self.MAXLENGTH), self.SeededGenerator.randint(1, self.MAXLENGTH)), 50, False, True, True, self.SeededGenerator.randint(3,7)),
-                              Hospital.Hospital(204, Coord.Coord(self.SeededGenerator.randint(1, self.MAXLENGTH), self.SeededGenerator.randint(1, self.MAXLENGTH)), 20, False, True, False, self.SeededGenerator.randint(3,7))]
+            self.Hospitals = [Hospital.Hospital(200, Coord.Coord(self.SeededGenerator.randint(1, self.MAXLENGTH), self.SeededGenerator.randint(1, self.MAXLENGTH)), 30, True, True, True, self.SeededGenerator.randint(3,7), Seed = self.Seed),
+                              Hospital.Hospital(201, Coord.Coord(self.SeededGenerator.randint(1, self.MAXLENGTH), self.SeededGenerator.randint(1, self.MAXLENGTH)), 60, False, False, False, self.SeededGenerator.randint(3,7), Seed = self.Seed),
+                              Hospital.Hospital(202, Coord.Coord(self.SeededGenerator.randint(1, self.MAXLENGTH), self.SeededGenerator.randint(1, self.MAXLENGTH)), 40, True, False, True, self.SeededGenerator.randint(3,7), Seed = self.Seed),
+                              Hospital.Hospital(203, Coord.Coord(self.SeededGenerator.randint(1, self.MAXLENGTH), self.SeededGenerator.randint(1, self.MAXLENGTH)), 50, False, True, True, self.SeededGenerator.randint(3,7), Seed = self.Seed),
+                              Hospital.Hospital(204, Coord.Coord(self.SeededGenerator.randint(1, self.MAXLENGTH), self.SeededGenerator.randint(1, self.MAXLENGTH)), 20, False, True, False, self.SeededGenerator.randint(3,7), Seed = self.Seed)]
         else:
             self.Hospitals = Hospitals[:]
 
@@ -106,26 +113,39 @@ class State:
         return LongTermReward
 
     def GetFutureState(self, TimeSkip = 10):
+        self.ToggleSeeded()
+        
         for i in range(TimeSkip):
-            self.TimeTick(Seeded = False)
+            self.TimeTick()
 
             PossibleActions = self.GetPossibleActions()
             if(len(PossibleActions) > 0):
                 self.SendAmbulances(PossibleActions[random.randint(0,len(PossibleActions) - 1)])
+                
+        self.ToggleSeeded()
+    
+    def GetShortTermReward(self, ActionList):
+        ShortTermReward = 0
+        
+        for Ambulance, Hospital in ActionList:
+            ShortTermReward += self.AMBULANCEDISTANCEREWARD * 1/(Ambulance.Location.DistanceTo(Hospital.Location)+1)
 
-    def SpawnEmergency(self, Seeded = True):
+        return ShortTermReward
+
+    def SpawnEmergency(self):
         RNG = self.SeededGenerator.randint(1,100)
         Threshold = 10 * self.DisasterFrequencyLevel
         if(RNG <= Threshold):
             # Spawn a new emergency
-            FacilityNeeded = self.SeededGenerator.randint(1,30) if Seeded else self.UnseededGenerator.randint(1,6)
+            FacilityNeeded = self.SeededGenerator.randint(1,30) if self.SEEDED else self.UnseededGenerator.randint(1,6)
             NewPatient = Patient.Patient(self.IDGenerator.NextPatient(), 
-                                        Coord.Coord(self.SeededGenerator.randint(1, self.MAXLENGTH) if Seeded else self.UnseededGenerator.randint(1, self.MAXLENGTH), 
-                                                    self.SeededGenerator.randint(1, self.MAXLENGTH) if Seeded else self.UnseededGenerator.randint(1, self.MAXLENGTH)),
-                                        self.SeededGenerator.randint(1,5) if Seeded else self.UnseededGenerator.randint(1,5), 
+                                        Coord.Coord(self.SeededGenerator.randint(1, self.MAXLENGTH) if self.SEEDED else self.UnseededGenerator.randint(1, self.MAXLENGTH), 
+                                                    self.SeededGenerator.randint(1, self.MAXLENGTH) if self.SEEDED else self.UnseededGenerator.randint(1, self.MAXLENGTH)),
+                                        self.SeededGenerator.randint(1,5) if self.SEEDED else self.UnseededGenerator.randint(1,5), 
                                             FacilityNeeded == 1,
                                             FacilityNeeded == 2, 
-                                            FacilityNeeded == 3)
+                                            FacilityNeeded == 3,
+                                            Seed = self.Seed)
             
             self.Patients.append(NewPatient)
             
@@ -157,12 +177,12 @@ class State:
         
         return ClosestHospital
 
-    def TimeTick(self, Tick = 1, Seeded = True):
+    def TimeTick(self, Tick = 1):
         for i in range(Tick):
             self.Time = self.Time + 1
 
-            self.SpawnEmergency(Seeded)
-
+            self.SpawnEmergency()
+            
             DeletingAmbulances = []
 
             for Ambulance in self.Ambulances:
@@ -190,6 +210,12 @@ class State:
             for Patient in DeletingPatients:
                 self.Patients.remove(Patient)
 
+    def ToggleSeeded(self):
+        self.SEEDED = not self.SEEDED
+        
+        for Hospital in self.Hospitals:
+            Hospital.SEEDED = not Hospital.SEEDED
+    
     def SendAmbulance(self, Amb : Ambulance, Hospital : Hospital):
         Amb.SetDestination(Hospital)
     
@@ -284,8 +310,9 @@ class State:
                            copy.deepcopy(self.DisasterFrequencyLevel), 
                            copy.deepcopy(self.Time), 
                            self.IDGenerator.Copy(),
-                           None,
-                           self.SeededGenerator.getstate())
+                           copy.deepcopy(self.Seed),
+                           self.SeededGenerator.getstate(),
+                           copy.deepcopy(self.SEEDED))
         return CloneState
     
     def __hash__(self):
